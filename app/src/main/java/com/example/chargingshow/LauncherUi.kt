@@ -212,7 +212,14 @@ fun LauncherRoot(
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val prefs = remember { context.getSharedPreferences(Prefs.NAME, Context.MODE_PRIVATE) }
+    val activity = context.findActivity()
 
+    // Geçiş reklamı göster, kapanınca (reklam yoksa hemen) devam et
+    fun withAd(next: () -> Unit) {
+        if (activity != null) AdManager.showInterstitial(activity, next) else next()
+    }
+
+    var pendingCover by remember { mutableStateOf<String?>(null) }   // reklam izlenince uygulanacak kapak
     var apps by remember { mutableStateOf<List<AppItem>>(emptyList()) }
     var entries by remember { mutableStateOf(LayoutStore.load(prefs)) }
 
@@ -252,6 +259,7 @@ fun LauncherRoot(
         openFolderId = null
         renameFolderId = null
         showCovers = false
+        pendingCover = null
         // ana ekrandan çıkınca kilit pencereleri açık kalmasın (telefonu alan biri devam edemesin)
         showLockSettings = false
         setupReq = null
@@ -399,10 +407,13 @@ fun LauncherRoot(
                     HomePage(
                         onOpenCovers = { showCovers = true },
                         onOpenLock = {
-                            if (LockStore.isSet(context, LockStore.MASTER)) {
-                                lockGate = true
-                            } else {
-                                setupReq = SetupRequest(LockStore.MASTER, "Ana kilidi kur", null, true)
+                            // kilit simgesine basınca reklam, sonra kilit ekranı
+                            withAd {
+                                if (LockStore.isSet(context, LockStore.MASTER)) {
+                                    lockGate = true
+                                } else {
+                                    setupReq = SetupRequest(LockStore.MASTER, "Ana kilidi kur", null, true)
+                                }
                             }
                         }
                     )
@@ -507,11 +518,38 @@ fun LauncherRoot(
         CoverPickerDialog(
             current = coverRef,
             applyLock = applyLock,
-            onSelect = { onSetCover(it) },
+            onSelect = { pendingCover = it },
             onPickGallery = { onPickGallery() },
             onApplyLockChanged = onApplyLockChanged,
             onApplyLockNow = onApplyLockNow,
             onDismiss = { showCovers = false }
+        )
+    }
+
+    // ---- kapak seçildi: uygulamak için ödüllü reklam izlenir
+    val pc = pendingCover
+    if (pc != null) {
+        CoverAdDialog(
+            onWatch = {
+                pendingCover = null
+                if (activity == null) {
+                    onSetCover(pc)
+                } else {
+                    AdManager.showRewarded(
+                        activity,
+                        onRewarded = { onSetCover(pc) },
+                        onUnavailable = {
+                            if (AdIds.BLOCK_COVER_WHEN_NO_AD) {
+                                Toast.makeText(context, "Reklam şu an yüklenemedi, daha sonra tekrar dene", Toast.LENGTH_LONG).show()
+                            } else {
+                                Toast.makeText(context, "Reklam yüklenemedi, kapak yine de uygulandı", Toast.LENGTH_SHORT).show()
+                                onSetCover(pc)
+                            }
+                        }
+                    )
+                }
+            },
+            onDismiss = { pendingCover = null }
         )
     }
 
@@ -582,6 +620,8 @@ fun LauncherRoot(
                     if (req.openSettings) showLockSettings = true
                     lockVersion++
                     setupReq = null
+                    // şifre belirlendikten sonra reklam
+                    withAd { }
                 },
                 onCancel = { setupReq = null }
             )
@@ -1224,6 +1264,45 @@ fun CoverPickerDialog(
 }
 
 @Composable
+fun CoverAdDialog(onWatch: () -> Unit, onDismiss: () -> Unit) {
+    Dialog(onDismissRequest = onDismiss) {
+        Card(
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = Navy),
+            border = BorderStroke(1.dp, Gold)
+        ) {
+            Column(Modifier.padding(16.dp)) {
+                Text("Kapak resmini uygula", color = Gold, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "Bu kapak resmini uygulamak için kısa bir reklam izlemelisin.",
+                    color = Color.White,
+                    fontSize = 14.sp
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    Text(
+                        "Vazgeç",
+                        color = Color.White,
+                        modifier = Modifier
+                            .clickable { onDismiss() }
+                            .padding(12.dp)
+                    )
+                    Text(
+                        "Reklam izle",
+                        color = Gold,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .clickable { onWatch() }
+                            .padding(12.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun CoverThumb(ref: String, selected: Boolean, onClick: () -> Unit) {
     val context = LocalContext.current
     val bmp by produceState<ImageBitmap?>(null, ref) {
@@ -1356,7 +1435,10 @@ fun Dock(context: Context) {
             safeStart(context, Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA))
         }
         DockIcon(iconRes = android.R.drawable.ic_menu_preferences, label = "Şarj Show") {
-            safeStart(context, Intent(context, SettingsActivity::class.java))
+            // ayarlar tuşuna basınca reklam, sonra ayarlar ekranı
+            val act = context.findActivity()
+            val open = { safeStart(context, Intent(context, SettingsActivity::class.java)) }
+            if (act != null) AdManager.showInterstitial(act) { open() } else open()
         }
     }
 }

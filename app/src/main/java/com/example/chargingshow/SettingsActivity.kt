@@ -35,6 +35,16 @@ class SettingsActivity : AppCompatActivity() {
 
     private val prefs by lazy { getSharedPreferences(Prefs.NAME, MODE_PRIVATE) }
 
+    // "Osmanlı Launcher'ı ana ekran yap" sonrası sistem ekranından dönünce reklam göstermek için
+    private var awaitingHomeChange = false
+    private var wasDefaultHome = false
+
+    private fun isDefaultHome(): Boolean {
+        val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val ri = packageManager.resolveActivity(i, PackageManager.MATCH_DEFAULT_ONLY)
+        return ri?.activityInfo?.packageName == packageName
+    }
+
     private val batteryReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             updateBattery(intent)
@@ -50,6 +60,7 @@ class SettingsActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_settings)
+        AdManager.init(this)
 
         ring = findViewById(R.id.ring)
         tvPercent = findViewById(R.id.tvPercent)
@@ -69,12 +80,20 @@ class SettingsActivity : AppCompatActivity() {
         etPlug.setText(prefs.getString(Prefs.TEXT_PLUG, Prefs.DEFAULT_PLUG))
         etUnplug.setText(prefs.getString(Prefs.TEXT_UNPLUG, Prefs.DEFAULT_UNPLUG))
 
+        // düşük şarj uyarısı açılırken / kapatılırken reklam
+        switchLow.setOnCheckedChangeListener { _, _ ->
+            AdManager.showInterstitial(this) { }
+        }
+
         val enabled = prefs.getBoolean(Prefs.ENABLED, false)
         switchService.isChecked = enabled
         switchService.setOnCheckedChangeListener { _, checked ->
             prefs.edit().putBoolean(Prefs.ENABLED, checked).apply()
-            if (checked) ensureNotificationPermissionThenStart()
-            else stopService(Intent(this, ChargingService::class.java))
+            // şarj animasyonu açılırken / kapatılırken reklam, sonra işlem
+            AdManager.showInterstitial(this) {
+                if (checked) ensureNotificationPermissionThenStart()
+                else stopService(Intent(this, ChargingService::class.java))
+            }
         }
         if (enabled) startChargingService()
 
@@ -90,19 +109,29 @@ class SettingsActivity : AppCompatActivity() {
                 .putString(Prefs.LOW_TEXT, etLowText.text.toString().trim())
                 .apply()
             Toast.makeText(this, R.string.saved, Toast.LENGTH_SHORT).show()
+            // kaydettikten sonra reklam
+            AdManager.showInterstitial(this) { }
         }
 
         findViewById<Button>(R.id.btnHome).setOnClickListener {
-            startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
+            // önce reklam, sonra sistemin "varsayılan ana ekran uygulaması" penceresi
+            AdManager.showInterstitial(this) {
+                wasDefaultHome = isDefaultHome()
+                awaitingHomeChange = true
+                startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
+            }
         }
 
         findViewById<Button>(R.id.btnOverlay).setOnClickListener {
-            startActivity(
-                Intent(
-                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                    Uri.parse("package:$packageName")
+            // önce reklam, sonra "üstte gösterme" izin ekranı
+            AdManager.showInterstitial(this) {
+                startActivity(
+                    Intent(
+                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:$packageName")
+                    )
                 )
-            )
+            }
         }
     }
 
@@ -122,6 +151,13 @@ class SettingsActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        // Sistem penceresinde Şarj Show ana ekran olarak seçildiyse dönüşte reklam
+        if (awaitingHomeChange) {
+            awaitingHomeChange = false
+            if (!wasDefaultHome && isDefaultHome()) {
+                AdManager.showInterstitial(this) { }
+            }
+        }
         tvOverlayState.setText(
             if (Settings.canDrawOverlays(this)) R.string.overlay_on else R.string.overlay_off
         )

@@ -43,6 +43,7 @@ class LauncherActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        AdManager.init(this)
         // Arka plan her zaman koyu olduğu için durum çubuğu simgeleri (saat, şarj %, sinyal, wifi)
         // telefonun açık/koyu temasından bağımsız olarak HER ZAMAN açık (beyaz) renkte çizilsin.
         enableEdgeToEdge(
@@ -130,7 +131,8 @@ class LauncherActivity : FragmentActivity() {
     override fun onPause() {
         super.onPause()
         // Geri / ana ekran / son uygulamalar (kare) tuşu: yazılan arama silinsin
-        resetKey.intValue++
+        // (tam ekran reklam açılırken pencereler kapanmasın)
+        if (!AdManager.isShowing) resetKey.intValue++
     }
 
     override fun onResume() {
