@@ -15,15 +15,11 @@ import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback
 
 /**
  * AdMob reklam kimlikleri.
- *
- * ÖNEMLİ: Aşağıdaki iki kimlik Google'ın TEST reklam kimlikleridir (güvenli, para kazandırmaz).
- * AdMob'da "Geçiş reklamı (Interstitial)" ve "Ödüllü (Rewarded)" reklam birimi oluşturup
- * kendi kimliklerini buraya yapıştır, sonra Play Store'a öyle yükle.
- * Uygulama kimliği (ca-app-pub-...~4909442553) AndroidManifest.xml içinde.
+ * Uygulama kimliği (ca-app-pub-7977901199808833~4909442553) AndroidManifest.xml içinde.
  */
 object AdIds {
-    const val INTERSTITIAL = "ca-app-pub-3940256099942544/1033173712" // TEST
-    const val REWARDED = "ca-app-pub-3940256099942544/5224354917"     // TEST
+    const val INTERSTITIAL = "ca-app-pub-7977901199808833/9587054162"
+    const val REWARDED = "ca-app-pub-3940256099942544/5224354917"     // TEST (ayrı birim yoksa)
 
     /** true: reklam yüklenemezse (internet yok vb.) kapak YİNE DE uygulanmaz. false: uygulanır. */
     const val BLOCK_COVER_WHEN_NO_AD = false
