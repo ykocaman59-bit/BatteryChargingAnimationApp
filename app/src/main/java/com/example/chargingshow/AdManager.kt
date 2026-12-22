@@ -13,15 +13,10 @@ import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
 import com.google.android.gms.ads.rewarded.RewardedAd
 import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback
 
-/**
- * AdMob reklam kimlikleri.
- * Uygulama kimliği (ca-app-pub-7977901199808833~4909442553) AndroidManifest.xml içinde.
- */
 object AdIds {
     const val INTERSTITIAL = "ca-app-pub-7977901199808833/9587054162"
-    const val REWARDED = "ca-app-pub-3940256099942544/5224354917"     // TEST (ayrı birim yoksa)
+    const val REWARDED = "ca-app-pub-3940256099942544/5224354917" // TEST
 
-    /** true: reklam yüklenemezse (internet yok vb.) kapak YİNE DE uygulanmaz. false: uygulanır. */
     const val BLOCK_COVER_WHEN_NO_AD = false
 }
 
@@ -33,7 +28,6 @@ object AdManager {
     private var loadingInterstitial = false
     private var loadingRewarded = false
 
-    /** Şu an tam ekran reklam açık mı? (Launcher reklam sırasında pencerelerini sıfırlamasın diye) */
     @Volatile
     var isShowing = false
         private set
@@ -85,10 +79,6 @@ object AdManager {
         }
     }
 
-    /**
-     * Geçiş reklamı gösterir; reklam kapanınca (ya da reklam yoksa hemen) [onDone] çalışır.
-     * Reklam yüklü değilse kullanıcı bekletilmez.
-     */
     fun showInterstitial(activity: Activity, onDone: () -> Unit) {
         val ad = interstitial
         if (ad == null) {
@@ -119,10 +109,6 @@ object AdManager {
         }
     }
 
-    /**
-     * Ödüllü reklam: izlenip ödül kazanılırsa [onRewarded]; reklam hiç gösterilemezse [onUnavailable].
-     * Kullanıcı reklamı yarıda kapatırsa ikisi de çalışmaz.
-     */
     fun showRewarded(activity: Activity, onRewarded: () -> Unit, onUnavailable: () -> Unit) {
         val ad = rewarded
         if (ad == null) {
