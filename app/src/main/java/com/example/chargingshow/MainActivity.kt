@@ -7,7 +7,6 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.BatteryManager
 import android.os.Build
@@ -51,7 +50,10 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
 
         // GEÇİCİ: Cihaz ID'sini panoya kopyala ve ekranda göster (ID'yi aldıktan sonra sil)
-        val myDeviceId = AdManager.getDeviceId(this)
+        val myDeviceId = Settings.Secure.getString(
+            contentResolver,
+            Settings.Secure.ANDROID_ID
+        ) ?: ""
         val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
         clipboard.setPrimaryClip(ClipData.newPlainText("device_id", myDeviceId))
         Toast.makeText(this, "ID kopyalandı: $myDeviceId", Toast.LENGTH_LONG).show()
