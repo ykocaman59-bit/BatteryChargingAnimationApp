@@ -2,6 +2,8 @@ package com.example.chargingshow
 
 import android.Manifest
 import android.content.BroadcastReceiver
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -47,6 +49,12 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+
+        // GEÇİCİ: Cihaz ID'sini panoya kopyala ve ekranda göster (ID'yi aldıktan sonra sil)
+        val myDeviceId = AdManager.getDeviceId(this)
+        val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText("device_id", myDeviceId))
+        Toast.makeText(this, "ID kopyalandı: $myDeviceId", Toast.LENGTH_LONG).show()
 
         ring = findViewById(R.id.ring)
         tvPercent = findViewById(R.id.tvPercent)
