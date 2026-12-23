@@ -1,5 +1,14 @@
 package com.example.chargingshow
 
+import android.util.Log
+import android.view.Gravity
+import android.view.ViewGroup
+import android.widget.LinearLayout
+import com.google.android.gms.ads.AdListener
+import com.google.android.gms.ads.AdRequest
+import com.google.android.gms.ads.AdSize
+import com.google.android.gms.ads.AdView
+import com.google.android.gms.ads.LoadAdError
 import android.Manifest
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -61,6 +70,7 @@ class SettingsActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_settings)
         AdManager.init(this)
+        addBanner()
 
         ring = findViewById(R.id.ring)
         tvPercent = findViewById(R.id.tvPercent)
@@ -133,6 +143,41 @@ class SettingsActivity : AppCompatActivity() {
                 )
             }
         }
+    }
+
+    private var banner: AdView? = null
+
+    // Ayarlar ekranının altına banner ekler
+    private fun addBanner() {
+        val content = findViewById<ViewGroup>(android.R.id.content)
+        val page = content.getChildAt(0)
+        content.removeView(page)
+        val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        column.background = page.background
+        column.addView(page, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        content.addView(column)
+
+        AdManager.whenReady {
+            if (isDestroyed || AdManager.bannerId.isEmpty()) return@whenReady
+            val ad = AdView(this)
+            ad.setAdSize(AdSize.BANNER)
+            ad.adUnitId = AdManager.bannerId
+            ad.adListener = object : AdListener() {
+                override fun onAdFailedToLoad(error: LoadAdError) {
+                    Log.w("AdManager", "banner: ${error.message}")
+                }
+            }
+            column.addView(ad, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { gravity = Gravity.CENTER_HORIZONTAL })
+            ad.loadAd(AdRequest.Builder().build())
+            banner = ad
+        }
+    }
+
+    override fun onDestroy() {
+        banner?.destroy()
+        super.onDestroy()
     }
 
     override fun onStart() {
